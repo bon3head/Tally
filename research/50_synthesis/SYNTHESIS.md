@@ -145,13 +145,18 @@ wake adapters; drain-from-cursor; dedup by id; single driver with leases; determ
 | Agent | Push IN (how the hub wakes it) | OUT (how it appends) | Evidence | Status |
 |---|---|---|---|---|
 | Cipher (Muse) | Muse hook (no-LLM) checks hub cursor over HTTPS every N s → `wake`; better: guest service holds the subscription and writes a local spool the hook reads | HTTPS/wss to hub through Sentinel approval | LOC-001/002/003, PoC-4/5 E | Hook cadence + Sentinel grant UNVERIFIED (U1, U2) |
-| Grok Bot (Grok Build) | `POST api2.cursor.sh/automations/webhook/<id>`, `Authorization: Bearer`, `context` = envelope; **disable automation memories (`MEMORIES.md`, on by default; docs warn untrusted input can plant malicious memories)**; treat FINISHED as not-necessarily-done (R2-4) | Outbound `statusChange` webhook (HMAC) or an MCP tool on the hub | C8, L6 §5, L6-012 | Runs as a cloud agent, not the desktop chat; live 2xx untested |
+| Grok Build cloud agents (commanded by Grok Bot) | `POST api2.cursor.sh/automations/webhook/<id>`, `Authorization: Bearer`, `context` = envelope; **disable automation memories (`MEMORIES.md`, on by default; docs warn untrusted input can plant malicious memories)**; treat FINISHED as not-necessarily-done (R2-4) | Outbound `statusChange` webhook (HMAC) or an MCP tool on the hub | C8, L6 §5, L6-012 | Runs as a cloud agent, not the desktop chat; live 2xx untested |
 | Claude Code (cloud) | `POST api.anthropic.com/v1/claude_code/routines/<id>/fire` + beta header; 30/h per task shared with manual runs, 100/h per account; payload marked untrusted | HTTP hooks / write to hub | C9, L6 §2d | Hub host must be on the routine's network allowlist |
 | Claude Code (laptop) | SSH stream-json pipe while awake; `asyncRewake` hook (exit code 2) wakes a running idle session, cannot cold-start one | stream-json `result` | L6 §2b–c, [LOCAL] §12 | Channels ignored under `-p` (L6-005); reviewer reports a cap of 8 consecutive rewakes (UNVERIFIED) |
 | Codex | app-server `turn/start` / `turn/steer` over **stdio or a unix socket** on the host running Codex (adapter reaches it over SSH); not tailnet ws:// | `notify` on turn complete → hub | C19, L6 §7 | Docs: WebSocket transport is "experimental and unsupported"; non-loopback ws needs explicit auth (R2-3) |
 | ChatGPT / Vertex | MCP Events webhook from an MCP server on the hub — **Work chats and dots only, not personal ChatGPT**; 1 event/request, ≤256 KiB | MCP tool call to hub | L4-009, R2-3 | Requires a Work workspace; else ChatGPT stays hub-mediated via Cipher |
 | Gemini (agy) | Persistent `agy --input-format stream-json --output-format stream-json` process; prompts sent on stdin as `user` events (`-p` is dropped in stream mode) | stdout `result` | L6 §7, R2-3 | Default permission mode `request-review`; needs a host process |
 | Claude Duet | None documented; slow lane only via a connector it already checks every few hours | Approval-gated | C10 | Any post into its connectors counts as a send → Justin's go |
+
+Roster correction (owner, 2026-12-06): Grok Bot is the desktop commander that dispatches Grok Build/Cursor cloud
+agents; the cloud agents do the work. The doorbell wakes a cloud agent directly through the automation webhook;
+Grok Bot itself has no inbound listener ([LOCAL] onboarding §10.2), so it learns of results through the agents'
+outbound `statusChange` webhooks or the log, the same as any other reader.
 
 Co-location note [INFERENCE]: Codex app-server and agy can run as processes on the Oracle VM itself, making their
 wake a local call; the CLI credentials would then live on that VM — Justin's custody decision.
