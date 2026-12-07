@@ -6,7 +6,9 @@ adapters that wake each agent only when the log is ahead of its cursor.
 Named after medieval tally sticks: notches are only ever added, and the stick is split so a second holder keeps a
 half the writer can't alter — the append-only log and the witness model.
 
-**Status (2026-12-06):** research complete, two external red-team rounds folded in, harness spec v1 under review.
+**Status (2026-12-06):** research complete, two external red-team rounds folded in. Harness spec v1 (Gemini) reviewed by an
+independent Claude agent → `spec/HARNESS_SPEC_v2.md` (4 blocker / 19 major / 7 minor findings in `spec/SPEC_REDTEAM_claude.md`).
+Grok Build cloud-agent review pending; v2 is not final until both reviews are merged.
 Nothing is built or deployed. Tentative name; check for collisions before going public.
 
 ## Parts
