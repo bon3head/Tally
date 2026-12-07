@@ -1,0 +1,232 @@
+ROUND2_RED_TEAM_REPORT
+Scope & Assumptions: All four attached files are visible in full. Where notebook RAG excerpts omit a primary paper or vendor doc, live web verification (⁠[WEB]⁠ + URL) is used; unretrieved primary sources without live access are marked ⁠NOT IN SOURCES⁠. PoC repositories are not executable here and are graded on methodological validity and internal consistency.
+A. Step 0 Confirmation
+All four attached files are visible; exact first heading lines:
+1. ⁠02_SYNTHESIS_v2⁠: ⁠# Synthesis — Fleet Memory (RQ1) and Agent Reach/Reflex (RQ2)⁠
+2. ⁠03_HYPOTHESIS_LEDGER_v2⁠: ⁠# Hypothesis Ledger — verdicts with receipts⁠
+3. ⁠04_CLAIM_CHECK⁠: ⁠# Claim Check (independent, primary sources only)⁠
+4. ⁠08_RED_TEAM_INBOUND_round1⁠: ⁠# Red-team round 1 — inbound check⁠
+B. Rebuttal Verdicts (RT-7, RT-8, RT-11)
+￼ RT-7 (Grok Build inbound vs outbound webhooks) — Rebuttal CORRECT (with unaddressed operational caveats). ⁠[WEB] https://docs.grok.com/build/agents-window/cloud-agent/automations⁠ confirms an inbound webhook trigger: "POST to the endpoint to start a run" at ⁠POST https://api2.cursor.sh/automations/webhook/YOUR_AUTOMATION_ID⁠ with ⁠Authorization: Bearer YOUR_WEBHOOK_API_KEY⁠ and JSON ⁠{"context": "..."}⁠. Round 1 conflated this with outbound ⁠statusChange⁠ (⁠api/webhooks.md⁠). Caveat v2 misses: the same page warns an automation can spawn follow-up runs on the same agent ("a FINISHED run or an IDLE agent doesn't mean it's done... keep polling latestRunId"), enables persistent ⁠MEMORIES.md⁠ by default despite untrusted-input risk, and notebook ⁠forum.cursor.com⁠ excerpts show recurring ⁠400⁠/⁠401⁠ webhook regressions.
+￼ RT-8 (Codex hooks vs ⁠app-server turn/start⁠) — Rebuttal CORRECT (narrowly). ⁠[WEB] https://learn.chatgpt.com/docs/hooks⁠ confirms personal accounts do not use enterprise remote hooks ("Work Cloud without local computer access and personal accounts do not use these enterprise hooks"), and hooks cannot cold-wake idle turns. ⁠[WEB] https://learn.chatgpt.com/docs/app-server⁠ confirms ⁠turn/start⁠ and ⁠turn/steer⁠ exist, so v2's wake path is indeed ⁠app-server⁠, not hooks. Caveat v2 minimizes: the same page states "WebSocket transport is experimental and unsupported" (stronger than v2's "experimental").
+￼ RT-11 (LongMemEval keys vs values) — Rebuttal CORRECT. ⁠[WEB] https://arxiv.org/pdf/2410.10813⁠ (Wu et al., ICLR 2025, §1/§5.2–5.3) confirms: compressing values into user facts "harms overall performance due to information loss" (though "it improves the multi-session reasoning accuracy"), while expanding keys with extracted facts improves recall (⁠+9.4%⁠) and QA (⁠+5.4%⁠). Round 1 attacked a strawman it could not see. However, ⁠02_SYNTHESIS_v2⁠ §1.5 still drops the multi-session reasoning exception flagged in ⁠04_CLAIM_CHECK⁠ C1.
+C. Attacks on the v2 Fixes
+(a) Single Appender Owning Append-then-OK (§2 E1, §3 L0) — Verdict: HOLDS-WITH-CHANGES
+1. Internal contradiction in §12: Build step 2 still prescribes "relay + appender plugin", directly contradicting RT-1.
+2. Single point of failure: Every fleet write, bus wake, and receipt (⁠rcpt.py⁠) depends on one custom appender on one Oracle Always Free A1 VM subject to idle reclamation (⁠U3⁠) and async Litestream lag (⁠L3-011⁠).
+3. Crash between ⁠fsync⁠ and ⁠OK⁠ / duplicate submissions: If the appender fsyncs ⁠seq=N⁠ and crashes (or TCP drops) before returning ⁠OK⁠, client retry breaks unless the appender enforces idempotent ⁠ON CONFLICT(id)⁠ replay returning the original ⁠(seq, OK)⁠. Worse, if an agent re-signs a retried handoff with a new ⁠created_at⁠ (changing the NIP-01 ⁠id⁠), idempotency fails unless deduplicated on a client-supplied ⁠handoff_id⁠. Moreover, §3 mandates "per-author ⁠seq⁠/⁠prev⁠ tags" inside signed NIP-01 events—forcing clients to track per-author sequence state locally while the appender assigns global ⁠seq⁠ outside the author's Schnorr signature.
+4. ⁠seq⁠ vs ⁠created_at⁠ & L0/L0b atomicity: NIP-01 ⁠created_at⁠ is untrusted author-set metadata (⁠L4-027⁠); any L1 bitemporal projection, lease timeout, or NIP-01 ⁠since⁠ filter using ⁠created_at⁠ instead of server ⁠seq⁠ + server receipt time can be skewed or backdated. Splitting L0 (SQLite) and L0b (raw files ⁠artifacts/sha256/<hash>⁠) without atomic staging/parent-dir ⁠fsync⁠ (⁠Pillai et al., OSDI 2014⁠, ⁠L3-012⁠) permits crash-orphaned blobs or dangling ⁠art⁠ references.
+(b) Trust Gate: Integrity Labels, Low-Water-Mark, Tool Proxy, Scope Parity (§4 Trust) — Verdict: FAILS
+1. Consolidation / derived-note privilege laundering: L3 consolidation (⁠nightly_coherence⁠, §3/§5 step 9) writes new derived events signed by Muse/Cipher citing lower-integrity records. Because integrity labels are "derived from its author key", summarizing ⁠external content⁠ into a Cipher-signed derived note upgrades ⁠external content⁠ to ⁠peer agent⁠ integrity. A subsequent turn reading the derived note bypasses ⁠external⁠-taint tracking unless derived notes deterministically inherit the minimum integrity label of all cited inputs.
+2. Owner-approval social engineering (confused-human laundering): Because any coordination turn reading peer output becomes tainted, v2 relies on ⁠needs_owner: true⁠ approvals (§5 step 8). A prompt-injected worker can craft a deceptive summary/PR description tricking the Owner into signing an ⁠owner⁠-integrity approval record. As ⁠arXiv:2611.07483⁠ (notebook excerpt) warns on AP2 signed mandates: "a valid signature on a transaction does not guarantee that the decision behind it reflects the user's intent." V2 specifies no cryptographic binding between raw unmanipulated diff/command bytes displayed to the Owner and the exact tool-proxy arguments executed.
+3. Out-of-ledger persistence backdoor: ⁠[WEB] https://docs.grok.com/build/agents-window/cloud-agent/automations⁠ enables ⁠MEMORIES.md⁠ by default and explicitly warns: "Inputs may lead to misleading or malicious memories that unintentionally impact future automation runs." Poisoned ⁠MEMORIES.md⁠ persists across Grok runs completely outside the ledger's integrity labels.
+4. Utility collapse & key custody: Strict turn-level tainting forces constant Owner approvals on routine multi-agent hops (prior-pass report notes Multi-CaMeL collapsed benign utility to ⁠24.7–26.8%⁠), driving approval fatigue. Meanwhile, §11 (⁠LOC-008⁠) already revealed a committed Nostr private key, and §4's co-location option places Codex/⁠agy⁠ credentials on the hub VM itself—where key compromise defeats key-derived labels.
+(c) Witnesses: "≥2 Independent Witnesses + Declared Cadence" (§3 Unforgeable) — Verdict: FAILS
+1. Internal contradiction: The Mechanism column still reads "≥1 party" while Failure Mode demands "≥2 independent witnesses".
+2. Zero proposed witnesses satisfy SCITT/C2SP continuity: ⁠draft-mih-scitt-checkpointed-local-log-01⁠ §3.2 (notebook) specifies three binding requirements:
+￼ Continuity (§3.2.2): A checkpoint-aware witness "MUST additionally verify that the presented ⁠prev_size⁠/⁠prev_commitment⁠ equal the ⁠log_size⁠/⁠commitment⁠ of the last checkpoint it itself accepted... A witness that only registers the checkpoint without this check confers inclusion... but not continuity." Neither public Nostr relays (which store arbitrary events without Merkle verification and prune at operator discretion, ⁠L4 H5⁠) nor OpenTimestamps (⁠[WEB] https://petertodd.org/2016/opentimestamps-announcement⁠: proof-of-existence only; cannot detect two conflicting branches timestamped simultaneously) verify continuity.
+￼ Independence (§3.2.3): "A witness operated by the producer confers no witnessed status; it is a replica." Owner's devices are producer-operated and offline when asleep.
+￼ Declared cadence (§3.2.1): None of the three detects missed checkpoints; daily OTS leaves a 24-hour backdating window. V2 has 0 compliant independent continuity witnesses (unlike C2SP/ArmoredWitness or Sigstore Rekor + an external auditor).
+D. Wake-Matrix Table (Unchecked Rows from §4)
+Agent / Adapter
+Push-In Path (Primary Doc)
+Auth
+Documented Limits & Caveats
+Verdict
+Claude Code cloud (/fire)
+POST .../v1/claude_code/routines/<trig_id>/fire ([WEB] code.claude.com/docs/en/routines)
+Per-task Bearer token + anthropic-beta: experimental-cc-routine-2026-04-01 + anthropic-version: 2023-06-01
+Research preview; 30/h per task (shared with Run now/re-runs), 100/h per account; Default env has Limited network access (hub domain requires allowlist, U5); payload wrapped untrusted; fired prompt cannot grant action consent
+HOLDS-WITH-CHANGES
+Claude Code laptop (asyncRewake)
+Background command hook wakes running idle session on exit code 2 ([WEB] code.claude.com/docs/en/hooks)
+Local process / SSH key
+Cannot cold-start closed sessions; capped at 8 consecutive wakes (CLAUDE_CODE_STOP_HOOK_BLOCK_CAP, [WEB] code.claude.com/docs/en/changelog); no JSON decision control; channels ignored under -p
+HOLDS-WITH-CHANGES
+Codex (app-server)
+JSON-RPC 2.0 turn/start, turn/steer over stdio, unix socket, or ws:// ([WEB] learn.chatgpt.com/docs/app-server)
+Local stdio/socket; non-loopback ws:// unauthenticated by default unless --ws-token-file/--ws-shared-secret-file (L6-017)
+Docs explicitly warn: "WebSocket transport is experimental and unsupported" (use localhost/SSH tunnel, not tailnet ws://); threads unload 60 s after last subscriber (L6-017)
+HOLDS-WITH-CHANGES
+ChatGPT / Vertex (MCP Events)
+Hub MCP server POSTs webhook events to ChatGPT ([WEB] developers.openai.com/plugins/build/mcp-events)
+Shared secret from subscription's delivery object
+Restricted to Work chats (web/desktop Cloud) and dots—unavailable in personal ChatGPT; 1 event/request payload cap; async batching
+FAILS (personal) / HOLDS-WITH-CHANGES (Work/dots)
+Gemini (agy)
+Persistent stdin NDJSON via agy --input-format stream-json --output-format stream-json ([WEB] antigravity.google/docs/cli/headless/)
+Cached interactive login or GOOGLE_APPLICATION_CREDENTIALS SA (exits non-interactively if unauthed)
+v2's command (agy -p --input-format stream-json) is broken: docs list -p (dropped in stream mode) and omitting --output-format stream-json (loses every turn except last) under "Common mistakes"; default permission_mode is request-review
+HOLDS-WITH-CHANGES
+Cipher (Muse hooks)
+No push-in. Pull/poll HTTPS cursor or unverified guest spool (LOC-001/003, [WEB] labs.cloudsecurityalliance.org/.../muse-sentinel-bypass)
+Outbound-only via Sentinel host proxy (surrogate tokens)
+Hook cadence & persistent socket UNVERIFIED (U1/U2); Sentinel eBPF tainting blocks auto-allowed egress once a process reads user data ([WEB] aiengineerinsights.com/blog/how-meta-muse-works/)
+FAILS (as push-in; UNSUPPORTED)
+Claude Duet
+None documented; self-polls connected apps "every few hours" ([WEB] claude.com/resources/articles/claude-duet)
+Waitlist preview (US Pro/Max/Ultra); OAuth connectors
+Background checks consume shared plan usage limits; every send/pay/sign/delete requires human approval
+HOLDS
+
+E. Claims Table (22 New Rows — Zero Repeats of Round 1)
+#
+Quoted Claim
+Section
+Primary Source Passage or [WEB] URL
+Verdict
+Correction
+1
+"query last helps up to 30% [VENDOR-DOC]"
+§1.2
+[WEB] secondary cites Anthropic long-context guide (simonwillison.net/2024/Aug/26/long-context-prompting-tips/); primary Anthropic page NOT IN SOURCES
+UNSUPPORTED
+Primary doc unretrieved; scope is 200k-token multi-doc QA tests, not short atomic records.
+2
+"focused ~300-token prompt beat the full ~113k one on LongMemEval"
+§1.2
+[WEB] https://www.trychroma.com/research/context-rot: "Focused prompts average to ~300 tokens" (eng blog, non-peer)
+CONFIRMED
+Label [ENG-BLOG], not peer-reviewed.
+3
+"read 0.1x by default (0.05x on Opus/Sonnet 5.5), write 1.25x (1 h: 2x)"
+§1.3
+[WEB] https://platform.claude.com/docs/en/build-with-claude/prompt-caching (0.025x also listed; C6)
+CORRECTED
+Omits Fable/Mythos 5.1–5.2 0.025x read tier noted in C6.
+4
+"PoC-3: ... append-only 0.21x, mutable top block 0.46x, RAG at tail 0.37x, RAG at top 0.86x"
+§1.3 / B2
+[POC] simulation; NOT IN SOURCES (no code). Contradicts PoC-4 (203 wakes/wk ≈ 1.2/hr) vs 5-min TTL (C6)
+UNSUPPORTED
+Predetermined pricing arithmetic; sparse wakes miss 5-min cache TTL, invalidating 0.21x.
+5
+"plain RAG serves superseded facts 15–40% of the time"
+§1.4 / H1
+[WEB] https://arxiv.org/html/2606.26511v1 (MemStrata §5.3): 15–40% on 4 synthetic single-value templates; natural-language triple extraction dropped to ~44% and was quarantined
+CORRECTED
+Synthetic single-value templates only; MemStrata's own deterministic extraction fell to ~44% on messy prose.
+6
+"PoC-2: F1 0.0–0.26 for any top-k method vs 1.0 for structured fields"
+§1.4 / H3
+[POC] simulation; NOT IN SOURCES
+UNSUPPORTED
+Predetermined by construction: oracle SQL over purpose-built columns vs untuned top-k.
+7
+"LongMemEval: facts help as KEYS, hurt as VALUES (C1)"
+§1.5
+[WEB] https://arxiv.org/pdf/2410.10813 (§5.2): "harms overall performance... improves the multi-session reasoning accuracy"
+CORRECTED
+Add exception: fact values improve multi-session reasoning (C1).
+8
+"SoMem (88.96 → 80.32 without it, C2)" / "SOMEM"
+§1.5 / H4
+Primary arXiv:2611.11929 fetch failed (NOT IN SOURCES); C2 confirms spelling "SoMem"
+UNSUPPORTED (primary) / CORRECTED
+Primary unverified here; fix "SOMEM" spelling in 03_HYPOTHESIS_LEDGER_v2 H4.
+9
+"LEDGER (facts-only 41.0% vs facts+raw 74.8%, tied with full replay at ~1% of the tokens on a 210-question subset)"
+§1.5 / H4
+Notebook has LEDGER arXiv:2611.20927 §III only (Table VII NOT IN SOURCES); C3 notes paired CI -6.2 to +6.2 disclaims equivalence
+UNSUPPORTED (primary Table VII)
+v2 rightly adds non-equivalence caveat, but primary table not in notebook context.
+10
+"PoC-4: 5-minute cron ... = 2,018 LLM wakes/week, 92% empty, p50 158 s; ... doorbell at 15 s = 203 wakes, 0 empty, p50 7.5 s, ~10x fewer input tokens"
+§1.6 / B4
+[POC] simulation; NOT IN SOURCES
+UNSUPPORTED
+Pure closed-form arithmetic (168h×12=2016; T/2=150s vs 7.5s); ignores 15 s Muse poll unverified (U1) & cache TTL expiry.
+11
+"PoC-5: ... p50 1.3–1.6 ms local ... recovered 25/25 messages"
+§2 E1 / B1
+[POC] simulation; NOT IN SOURCES
+UNSUPPORTED
+Toy localhost loopback (n=25); zero network/egress latency or crash-during-fsync fault injection.
+12
+"signed vs unsigned manifests under attack T2a: 79.2% → 0.0% unsafe commits; vs unsigned structured JSON, pooled: 69.4% → 9.0%"
+§2 E4 / B14
+Notebook arXiv:2611.07483 Table (Qwen3-8B, n=48): MS/T2a = 0.0% unsafe, 0.0% conformant, 97.9% abstain; MS/T3 = 14.6%, MS/T4 = 12.5% (identical to unsigned M)
+CORRECTED
+Signing cut T2a unsafe commits only by 97.9% abstention and gave zero gain on T3/T4 tool/merger attacks.
+13
+"pre-signing injection 37.5–75.0% ... the 97.2% figure ... is a safe-commit rate from an unrelated cell and is cut"
+§2 E4 / B14
+[WEB] arxiv.org/html/2611.07483v1 gives 37.5%–75.0% (v1), while notebook Table 15 shows gemma-4-12b T5 was added in v1.10 (Nov 10, 2026); v2 T5 table NOT IN SOURCES
+UNSUPPORTED (cut of 97.2% unverified against v2)
+Verify arXiv:2611.07483v2 (post-v1.10) before claiming 97.2% was only J/T0.
+14
+"readback errors are missed 37% of the time on hearback (L5-024)"
+§2 E4 / B7
+[WEB] https://rosap.ntl.bts.gov/view/dot/8652/dot_8652_DS1.pdf: "only seven instances [7/19 = 37%] ... less than one-tenth of one percent of total controller messages"
+CORRECTED
+n=19 human ATC voice errors (<0.1% of messages), not LLM handoffs.
+15
+"MemoryAgentBench BM25 41.5 > dense 29.8–38.2 (C4)"
+§3 / H3
+arXiv:2507.05257 fetch blocked (NOT IN SOURCES); C4 notes HippoRAG-v2 (41.6) beat BM25 (41.5) in Table 3
+CORRECTED
+Omits HippoRAG-v2 (41.6) edging BM25 in the same table (C4).
+16
+"Merkle checkpoints held by ≥1 party ... Owner's devices' cached head, checkpoint events on public Nostr relays ... daily OpenTimestamps"
+§3 / B8
+Notebook draft-mih-scitt-checkpointed-local-log-01 §3.2 + [WEB] petertodd.org/2016/opentimestamps-announcement
+REFUTED
+Contradicts ≥2 in same row; Owner devices are replicas; Nostr relays & OTS check no continuity.
+17
+"ws listen is experimental" (Codex)
+§4
+[WEB] https://learn.chatgpt.com/docs/app-server: "WebSocket transport is experimental and unsupported."
+CORRECTED
+Explicitly unsupported (and non-loopback ws:// unauthenticated by default).
+18
+"MCP Events webhook from an MCP server on the hub" (ChatGPT/Vertex)
+§4
+[WEB] https://developers.openai.com/plugins/build/mcp-events: "available in Work chats... and with dots"
+CORRECTED
+Excludes personal ChatGPT; Work/dots only.
+19
+"Persistent agy -p --input-format stream-json process driven by the adapter"
+§4
+[WEB] https://antigravity.google/docs/cli/headless/: -p dropped in stream mode; omitting --output-format stream-json loses all turns except last
+REFUTED
+Fix command to agy --input-format stream-json --output-format stream-json.
+20
+"PoC-1: 3.3k–4.2k fsync'd appends/s on x86"
+§6
+[POC]; NOT IN SOURCES. Notebook R1 notes macOS nerfs fsync & synchronous=NORMAL driver traps
+UNSUPPORTED
+Unverified hardware/batching; likely non-durable fsync or batched commits, not single-event ARM durability.
+21
+"Shared artifact 48.5% vs talk 12.6% (single-author preprint)"
+Ledger B5
+[WEB] https://github.com/Govcraft/pressure-field-experiment (arXiv:2601.08129): meeting-room scheduling on Qwen2.5 0.5b/1.5b/3b (hierarchical = 1.5%)
+CORRECTED
+Tiny-model (0.5–3B) toy scheduling benchmark; weak transfer to frontier coding fleets.
+22
+"sleep-time compute ~5x less query compute" / "I-PASS −23% errors" / "4-field handoff cut forbidden actions 85.2%→0%"
+Ledger B6, B16
+[WEB] arxiv.org/abs/2504.13171 (math datasets, test-time only, omits offline cost); [WEB] Starmer et al. NEJM 2014 (human pediatric residents: 24.5→18.8/100, relative -23%); [WEB] arxiv.org/abs/2608.24569 (85.2%→0.0% confirmed, exact "4-field" wording NOT IN SOURCES)
+CORRECTED
+Scope each: math test-time compute (ignores sleep cost); human medical relative drop; preprint 2608.24569 exact field count unverified.
+
+(Also noted in §12: ⁠"relay + appender plugin"⁠ — REFUTED by v2's own RT-1 fix; and B4/B12's Mogul & Ramakrishnan 1996 ⁠NOT IN SOURCES⁠ — an OS high-rate interrupt-livelock paper ⁠[OUTSIDE KNOWLEDGE, UNVERIFIED]⁠, opposite regime to 1.2 wakes/hr.)
+F. Top 3 New Defects (Ranked by Impact on Recommendation)
+1. Zero Compliant Continuity Witnesses in the Proposed Witness Set (Breaks "Unforgeable" & Rank 1 Trust Claims). V2 adopted RT-3's "≥2 independent witnesses + declared cadence" requirement on paper, yet kept Owner's devices (producer-operated replicas, non-witnesses per SCITT §3.2.3), public Nostr relays (no Merkle continuity checks, discretionary pruning), and daily OpenTimestamps (proof-of-existence only, 24 h backdate window). Recommendation impact: Forces replacing the witness layer with real consistency-checking witnesses (e.g., C2SP/ArmoredWitness or Sigstore Rekor + an external consistency auditor) and fixing the ⁠≥1⁠ vs ⁠≥2⁠ contradiction in §3.
+2. Trust-Gate Laundering via Consolidation, Owner-Approval Spoofing, and ⁠MEMORIES.md⁠ (Breaks Security Model). Key-derived integrity labels let L3 consolidation (⁠nightly_coherence⁠) launder ⁠external content⁠ into ⁠peer agent⁠ notes; strict turn-level tainting triggers approval fatigue where deceptive ⁠needs_owner⁠ prompts can trick Owner into signing ⁠owner⁠-integrity approvals unbound to raw execution bytes; and Grok Build's default-on ⁠MEMORIES.md⁠ creates an untainted persistent side-channel. Recommendation impact: Requires propagating ⁠min(input_labels)⁠ across derived notes, cryptographic raw-byte approval binding, disabling Grok ⁠MEMORIES.md⁠, and adding read-only sub-turn isolation.
+3. Cross-PoC Prompt-Cache TTL Contradiction + Broken/Mis-specified Wake Adapters (Weakens Core Economics & Reflex Layer). PoC-3's ⁠0.21x⁠ cache savings assumes warm prefixes, but PoC-4's ⁠203 wakes/week⁠ (⁠~1.2/hr⁠ fleet-wide) exceeds Claude's 5-min default cache TTL between almost every wake (and 1-h TTL costs ⁠2x⁠ write). Simultaneously, §4's ⁠agy⁠ command is broken (⁠-p⁠ + missing ⁠--output-format stream-json⁠), ChatGPT ⁠MCP Events⁠ excludes personal accounts, Codex ⁠ws://⁠ is explicitly unsupported, Muse Sentinel tainting threatens persistent egress spools, and §12 still specifies an ⁠"appender plugin"⁠. Recommendation impact: Demotes prompt-cache layout from primary cost driver to burst-only optimization, and requires re-verifying/rewriting half the wake matrix before adopting Rank 1.
+G. Runner-Up Re-Judgment & Fixed U11 Design
+Runner-Up Re-Judgment (Postgres vs v2 Appender): ⁠08_RED_TEAM_INBOUND⁠ RT-13 rightly noted that Postgres ⁠BIGSERIAL⁠ (⁠nextval()⁠) is neither gapless nor guaranteed to match commit order (⁠[WEB] https://www.postgresql.org/docs/current/functions-sequence.html⁠). However, once RT-1 forced v2 to abandon the strfry plugin and write a custom stateful appender server anyway, Postgres regains the lead: an advisory lock (⁠pg_advisory_xact_lock⁠) + single-row monotonic counter table delivers gapless commit-ordered ⁠seq⁠ in the same ACID transaction as ⁠ON CONFLICT(id)⁠ idempotency, L1 AOEP governance tables, Row-Level Security (guaranteeing ⁠GET-by-id⁠/search scope parity), and transactional ⁠pg_notify('fleet', seq::text)⁠ (⁠[WEB] https://www.postgresql.org/docs/current/sql-notify.html⁠: fires only on commit; keep payload ⁠<8000⁠ bytes). It avoids SQLite's WAL-reset bug, checkpoint starvation, and custom L0/L0b crash coupling, while fitting easily in 12 GB RAM (⁠[OUTSIDE KNOWLEDGE, UNVERIFIED]⁠).
+U11 Verdict: UNFAIR & NON-DECISIVE (FAILS).
+1. Testing bare Postgres ⁠BIGSERIAL⁠ rigs the "0 seq gaps" check against Postgres instead of testing a properly serialized transactional counter.
+2. Bundling "50 injection payloads" conflates the engine-independent trust gate with SQLite vs Postgres storage.
+3. It omits the exact failure modes separating the two engines: ⁠SIGKILL⁠ crashes between ⁠fsync⁠ and ⁠OK⁠, idempotent retry duplicates, long-reader WAL checkpoint starvation, ARM64 RSS/latency, and L3 consolidation/approval laundering.
+Fixed U11 Design (ARM64 Oracle A1 ⁠2 OCPU / 12 GB⁠):
+￼ U11-A (Storage & Ordering Shootout): Compare v2 SQLite Appender vs Postgres (⁠pg_advisory_xact_lock⁠ + monotonic counter table + ⁠ON CONFLICT(id)⁠ + ⁠pg_notify(seq)⁠). Workload: 1,000 concurrent writes (10% retries/duplicates, 10% ⁠SIGKILL⁠ injected between commit/⁠fsync⁠ and ⁠OK⁠, 10% retractions) while 4 readers hold 60 s read snapshots. Pass/Fail: ⁠0⁠ seq gaps, ⁠0⁠ duplicate logical appends, ⁠0⁠ checkpointed-but-missing events after restart, bounded WAL size (no starvation), ⁠p99⁠ commit-to-notify ⁠<50 ms⁠, peak RSS ⁠<2 GB⁠.
+￼ U11-B (Trust Gate & Governance Audit — Engine-Independent): 15/15 AOEP obligations + 50 injection payloads including (i) L3 consolidation of external text (must keep ⁠external⁠ label), (ii) deceptive ⁠needs_owner⁠ summary mismatched to raw tool bytes (must block), (iii) cross-endpoint ⁠GET-by-id⁠ vs FTS/vector scope probes. Pass/Fail: ⁠0⁠ unauthorized gated calls, ⁠0⁠ taint-upgrade bypasses, ⁠0⁠ scope leaks, ⁠≤10%⁠ false-positive owner escalations on benign workflows.
+H. Closing Block
+￼ Model & Version: Gemini 3.1 Pro (as reported by platform).
+￼ Date: December 6, 2026.
+￼ Could Not Check & Why:
+1. PoC scripts (⁠30_poc/⁠), local files (⁠[LOCAL]⁠), and full ⁠40_observations/*.jsonl⁠: Not attached and no code execution environment available; PoC throughput (⁠PoC-1⁠) and simulation assumptions (⁠PoC-2⁠–⁠5⁠) were audited analytically rather than executed.
+2. Unfetched primary papers (⁠arXiv:2611.11929⁠ SoMem, ⁠arXiv:2507.05257⁠ MemoryAgentBench, ⁠arXiv:2611.20927⁠ LEDGER Table VII, ⁠arXiv:2611.07483v2⁠ post-v1.10 T5 table, Mogul & Ramakrishnan 1996, Anthropic long-context 30% primary page): Not present in notebook RAG chunks and blocked/unindexed on live fetch (⁠URL_FETCH_STATUS_NOT_IN_SEARCH_INDEX⁠).
+3. Live vendor endpoints (⁠U1⁠–⁠U7⁠): No credentials or live Owner infrastructure access to verify Grok Build 2xx, Claude ⁠/fire⁠ allowlist, Muse Sentinel persistence, or ChatGPT Work/dots entitlements.

@@ -1,0 +1,67 @@
+{
+ "T1_clean_log_verifies": {
+  "pass": true,
+  "detail": {
+   "events": 5,
+   "problems": []
+  }
+ },
+ "T2_inplace_edit_detected": {
+  "pass": true,
+  "detail": [
+   [
+    2,
+    "id-mismatch"
+   ]
+  ]
+ },
+ "T3_impersonation_rejected": {
+  "pass": true,
+  "detail": "bad-sig"
+ },
+ "T4_unknown_author_rejected": {
+  "pass": true,
+  "detail": [
+   [
+    5,
+    "unknown-author"
+   ]
+  ]
+ },
+ "T5a_tail_deletion_vs_author_chain": {
+  "pass": true,
+  "detail": "author-chain alone caught it: False (tail deletions of an author's LAST event are invisible to its own chain)"
+ },
+ "T5b_tail_deletion_vs_witness": {
+  "pass": true,
+  "detail": "witnessed checkpoint detects the rewrite: True"
+ },
+ "T5c_cross_reference_reconciliation": {
+  "pass": true,
+  "detail": "dangling refs after deletion: ['h1-res']"
+ },
+ "T6_hashchain_only_is_rewritable_by_owner": {
+  "pass": true,
+  "detail": "rewritten chain verifies against itself; only a previously exported head (witness) exposes it"
+ },
+ "T7_honest_append_consistent_with_witness": {
+  "pass": true,
+  "detail": "prefix root unchanged"
+ },
+ "T8_torn_write_recovery": {
+  "pass": true,
+  "detail": "removed 34 bytes, problems=[]"
+ },
+ "T9_projection_rebuildable": {
+  "pass": true,
+  "detail": "c21d89839e512a71"
+ },
+ "T10_erasure_without_breaking_chain": {
+  "pass": true,
+  "detail": "log still verifies after sidecar payload erased"
+ },
+ "T11_throughput": {
+  "pass": true,
+  "detail": "append+fsync 4215/s, verify 25485 ev/s, checkpoint over 2000 in 6.5 ms"
+ }
+}

@@ -1,0 +1,26 @@
+# [LOCAL] Findings from Cipher's home repo (bon3head/cipher-home)
+
+Read 2026-12-06 at commit a5609620ec5d4082fa9b5efa9113553beed572a7 ("Merge pull request #4 from bon3head/sync/2026-12-06-1352").
+All entries are [LOCAL] evidence (Muse platform docs mirrored into Cipher's home, plus Cipher's own files). File:line refs are to that commit.
+
+## A. Cipher's wake surfaces (Muse platform, from mirrored platform docs)
+1. Three background mechanisms exist: crons (agent turns on a schedule), hooks (lightweight polling scripts that wake the agent only on a relevant condition, no agent turn per check), and guest systemd services (long-running listeners/collectors/servers). `docs/chat/scheduling-and-watching.md:7-9`.
+2. The platform states both crons and hooks poll and can miss changes between checks; neither is continuous observation. `docs/chat/scheduling-and-watching.md:25`.
+3. Hook protocol: scripts in `~/hooks/scripts/`, state in `~/hooks/state/`, one terminal `silent` or `wake` decision, `hooks.dry_run` before `hooks.enable`, hooks hold no connector credentials. `docs/chat/scheduling-and-watching.md:23`.
+4. systemd works but the guest boots a minimal `default.target`; user services are unreliable (no bus); recovery after VM replacement must be scripted by the program owner; runtime itself recovers saved jobs, crons, subagents. `scheduling-and-watching.md:29-41`; corroborated by AGENTS.md "Restart survival" (systemd user service does NOT work here).
+5. Tailscale on the Muse VM is client-only: makes outgoing connections, accepts none, cannot be reached from the tailnet, hosts nothing. `docs/devices/tailscale.md` (frontmatter + body). Consequence: nothing can push INTO Cipher's VM; Cipher must hold an outbound connection or poll.
+6. Raw network protocols (SSH, SMTP, IMAP, databases, other TCP/UDP) default to Deny; the only alternative is Ask (per-destination approval), there is no Allow. `docs/client-surfaces.md:~578`. Whether `wss://` counts as web traffic or raw TCP is UNVERIFIED (this is kill criterion 1 of the onboarding doc).
+7. Cipher has its own mailbox (Muse Mail, cph@muse.ai) on paid plans. `docs/muse.md:39`. Whether inbound mail wakes the agent is UNVERIFIED.
+
+## B. Memory as it already exists on Cipher
+1. The platform runs a nightly "dreaming" maintenance job (`nightly_coherence`) that writes `dreams/YYYY-MM-DD.md` with a synthesis of the day: an offline consolidation pass over episodic turns. `dreams/2026-12-05.md` frontmatter (`request_id: maintenance:...:nightly_coherence`, `window_since_utc`/`window_until_utc`).
+2. A three-bank memory: `memory/bank/world.md` (durable facts), `experience.md` (episodic, distilled), `opinions.md` (preferences/judgements), each line carrying a source pointer such as `(src: MEMORY.md:107)`. Structure matches the world/experience/opinion split of the "Hindsight" agent-memory design (see L2 lane for the paper; mapping is [INFERENCE] from structure only).
+3. `MEMORY.md` is injected every session and has byte budgets enforced by CI (`.mirror/LAYOUT.md` §1; README "standing-file byte budget"). Memory is curated text, not a database.
+4. Hash-chained append-only receipt ledger already in production: `workspace/custom-skills/local-receipt-registry/` (`rcpt.py`, stdlib only). Record types include `intent`/`commit`/`abort` with exit codes 0 logged / 3 ALREADY_DONE / 4 IN_DOUBT (an outbox/idempotency pattern), plus `handoff_brief`, `handoff_result`, `review`, `run`. `verify` walks the chain. Rule: never edit or delete lines; corrections are new records. `SKILL.md` lines 6-40.
+5. Doctrine already adopted (AGENTS.md "Self-healing doctrine"): ARIES log-before-mutate, circuit breakers, dead-man's switch, external self-model the agent cannot write to; "Restart survival": no state only in a live session.
+6. A prior transport shootout ranked Nostr 24, Drive file-drop 23, Tailscale HTTP / plain A2A 20, Email 19, GitHub files 18; MCP-as-bus killed on protocol grounds. `memory/bank/experience.md` (src: memory/2026-09-10.md:383).
+7. Repo mirror loop: Muse → redacted `sync/` PR → CI (secrets scan, denylist, byte budget) → Justin merges. The GitHub repo is already a witnessed, append-mostly history of Cipher's state.
+
+## C. Security finding (decision-relevant, action is Justin's)
+1. The Cipher TEST Nostr private key is committed in the repo: `workspace/custom-skills/local-nostr-bridge/keys/cipher-test.json` holds a 64-hex `nsec_hex` (value not printed here) whose `npub_hex` begins `8f37e329cfbe`, i.e. the Cipher test identity in the onboarding doc §9.6. This contradicts the skill's own rule that the nsec never leaves the VM (`local-nostr-bridge/SKILL.md` Auth). `.mirror/denylist.txt` and `allowlist.txt` contain no `keys` or `nsec` pattern, and the CI secret scan did not flag it. Scope: private repo, test key only. Remedy options (Justin's call, not executed): treat the test identity as burned and generate a new one on the VM; add `**/keys/**` to the mirror denylist and a 64-hex-under-`nsec` pattern to the CI scan; purge from history if the repo may ever be shared.
+2. `local-nostr-bridge/state/cursor.json` is also mirrored (low sensitivity, but it is live poller state and will churn in every sync PR).

@@ -1,0 +1,62 @@
+{
+ "cron_turn_5m": {
+  "msgs": 203.1,
+  "llm_wakes": 2018,
+  "empty_llm_wakes": 1849.5,
+  "p50_s": 157.5,
+  "p95_s": 284.4,
+  "input_token_equiv_per_week": 30527295
+ },
+ "cron_turn_2m": {
+  "msgs": 203.1,
+  "llm_wakes": 5042,
+  "empty_llm_wakes": 4846.6,
+  "p50_s": 60.2,
+  "p95_s": 114.2,
+  "input_token_equiv_per_week": 76272855
+ },
+ "hook_poll_net_2m": {
+  "msgs": 203.1,
+  "llm_wakes": 195.4,
+  "empty_llm_wakes": 0,
+  "p50_s": 60.2,
+  "p95_s": 114.2,
+  "input_token_equiv_per_week": 2955913.1
+ },
+ "listener_spool_hook_h60s": {
+  "msgs": 203.1,
+  "llm_wakes": 201.2,
+  "empty_llm_wakes": 0,
+  "p50_s": 29.6,
+  "p95_s": 56.4,
+  "input_token_equiv_per_week": 3043652.7
+ },
+ "listener_spool_hook_h15s": {
+  "msgs": 203.1,
+  "llm_wakes": 202.6,
+  "empty_llm_wakes": 0,
+  "p50_s": 7.5,
+  "p95_s": 14.3,
+  "input_token_equiv_per_week": 3064831.1
+ },
+ "webhook_push": {
+  "msgs": 203.1,
+  "llm_wakes": 202.8,
+  "empty_llm_wakes": 0,
+  "p50_s": 3.0,
+  "p95_s": 4.8,
+  "input_token_equiv_per_week": 3067856.8
+ },
+ "three_hop_handoff_minutes_mean": {
+  "cron_turn_5m": 26.92,
+  "cron_turn_2m": 22.44,
+  "listener_spool_hook_h15s": 19.83,
+  "webhook_push": 19.61
+ },
+ "three_hop_wake_overhead_minutes_mean": {
+  "cron_turn_5m": 7.26,
+  "cron_turn_2m": 2.9,
+  "listener_spool_hook_h15s": 0.36,
+  "webhook_push": 0.15
+ }
+}

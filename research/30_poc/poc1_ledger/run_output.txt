@@ -1,0 +1,14 @@
+PASS  T1_clean_log_verifies: {'events': 5, 'problems': []}
+PASS  T2_inplace_edit_detected: [(2, 'id-mismatch')]
+PASS  T3_impersonation_rejected: bad-sig
+PASS  T4_unknown_author_rejected: [(5, 'unknown-author')]
+PASS  T5a_tail_deletion_vs_author_chain: author-chain alone caught it: False (tail deletions of an author's LAST event are invisible to its own chain)
+PASS  T5b_tail_deletion_vs_witness: witnessed checkpoint detects the rewrite: True
+PASS  T5c_cross_reference_reconciliation: dangling refs after deletion: ['h1-res']
+PASS  T6_hashchain_only_is_rewritable_by_owner: rewritten chain verifies against itself; only a previously exported head (witness) exposes it
+PASS  T7_honest_append_consistent_with_witness: prefix root unchanged
+PASS  T8_torn_write_recovery: removed 34 bytes, problems=[]
+PASS  T9_projection_rebuildable: c21d89839e512a71
+PASS  T10_erasure_without_breaking_chain: log still verifies after sidecar payload erased
+PASS  T11_throughput: append+fsync 4215/s, verify 25485 ev/s, checkpoint over 2000 in 6.5 ms
+workdir /tmp/poc1_uqvceb92

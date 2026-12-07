@@ -1,0 +1,68 @@
+{
+ "ttl_5m": {
+  "A_append_log": {
+   "cost_vs_uncached": 0.214,
+   "mean_cached_fraction": 0.882,
+   "turns": 143
+  },
+  "B_mutable_top": {
+   "cost_vs_uncached": 0.454,
+   "mean_cached_fraction": 0.674,
+   "turns": 143
+  },
+  "C_rag_top": {
+   "cost_vs_uncached": 0.848,
+   "mean_cached_fraction": 0.366,
+   "turns": 143
+  },
+  "D_rag_tail": {
+   "cost_vs_uncached": 0.379,
+   "mean_cached_fraction": 0.71,
+   "turns": 143
+  }
+ },
+ "ttl_1h": {
+  "A_append_log": {
+   "cost_vs_uncached": 0.278,
+   "mean_cached_fraction": 0.889,
+   "turns": 143
+  },
+  "B_mutable_top": {
+   "cost_vs_uncached": 0.683,
+   "mean_cached_fraction": 0.676,
+   "turns": 143
+  },
+  "C_rag_top": {
+   "cost_vs_uncached": 1.331,
+   "mean_cached_fraction": 0.37,
+   "turns": 143
+  },
+  "D_rag_tail": {
+   "cost_vs_uncached": 0.556,
+   "mean_cached_fraction": 0.715,
+   "turns": 143
+  }
+ },
+ "ttl_5m_20_seeds_cost_vs_uncached": {
+  "A_append_log": {
+   "mean": 0.208,
+   "min": 0.195,
+   "max": 0.222
+  },
+  "B_mutable_top": {
+   "mean": 0.459,
+   "min": 0.407,
+   "max": 0.55
+  },
+  "C_rag_top": {
+   "mean": 0.855,
+   "min": 0.835,
+   "max": 0.875
+  },
+  "D_rag_tail": {
+   "mean": 0.371,
+   "min": 0.351,
+   "max": 0.394
+  }
+ }
+}

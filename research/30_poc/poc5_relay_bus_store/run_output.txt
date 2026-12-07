@@ -1,0 +1,26 @@
+{
+ "A_push_latency_ms": {
+  "n": 200,
+  "p50": 1.55,
+  "p95": 1.88
+ },
+ "B_memory_query_from_bus_store": {
+  "facts_returned": 3,
+  "pass": true
+ },
+ "C_unlisted_author_refused": {
+  "ok_frame": false,
+  "reason": "restricted: author not allowlisted",
+  "pass": true
+ },
+ "D_restart_zero_loss": {
+  "pass": true,
+  "sent_while_offline": 25
+ },
+ "E_doorbell_hook": {
+  "first": "wake",
+  "second": "silent",
+  "check_cost_us": 134.1,
+  "pass": true
+ }
+}
